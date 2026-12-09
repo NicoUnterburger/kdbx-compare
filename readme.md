@@ -117,43 +117,43 @@ The exit code is then `2`.
 ## Output
 
 ```text
-KDBX-Vergleich
+KDBX comparison
   A  Database.kdbx
-     4 Eintraege, 2 Gruppen
+     4 entries, 2 groups
   B  Database (conflicted copy 2025-03-13 090254).kdbx
-     5 Eintraege, 4 Gruppen
+     5 entries, 4 groups
 
-── Nur in B (1) ────────────────────────────────────────────────────────
+── Only in B (1) ────────────────────────────────────────────────────────
   +  Netz/RTR-Neu   admin   2025-03-13 10:20
 
-── Papierkorb-Unterschiede (1) ─────────────────────────────────────────
+── Recycle bin differences (1) ─────────────────────────────────────────
 
   ~  Netz/Alt-Server
-       Gruppe        A: Netz
+       Group         A: Netz
                      B: Recycle Bin
-       Papierkorb    A: aktiv
-                     B: im Papierkorb
+       Recycle bin   A: active
+                     B: in recycle bin
 
-── Verschoben (1) ──────────────────────────────────────────────────────
+── Moved (1) ───────────────────────────────────────────────────────────
   ~  FW-01   Netz → Netz/Switch
 
-── Geaendert (2) ───────────────────────────────────────────────────────
+── Changed (2) ─────────────────────────────────────────────────────────
 
   ~  Netz/Switch/SW-Core-01
-       Passwort      aa04160e ≠ 22686b8e  (maskiert)
-       Notizen
+       Password      aa04160e ≠ 22686b8e  (masked)
+       Notes
                      -Port 24 uplink
                      +Port 24 Uplink zu FW
                       Standort Rack 3
-       Feld Seriennummer
-                     A: (leer)
+       Field Serial number
+                     A: (empty)
                      B: FOC1234X5YZ
 
   ~  Netz/Switch/SW-Edge-02
-       Anhang        backup.rsc   nur in B
-       Anhang        config.rsc   Inhalt unterschiedlich
+       Attachment    backup.rsc   only in B
+       Attachment    config.rsc   content differs
 
-Zusammenfassung  0 nur A · 1 nur B · 2 geaendert · 1 verschoben · 1 Papierkorb · 0 identisch
+Summary  0 only A · 1 only B · 2 changed · 1 moved · 1 recycle bin · 0 identical
 ```
 
 ### Detailed listing of one-sided entries
@@ -167,20 +167,20 @@ python kdbx_compare.py a.kdbx b.kdbx --detail b
 ```
 
 ```text
-── Nur in B (1) ────────────────────────────────────────────────────────
+── Only in B (1) ───────────────────────────────────────────────────────
 
   +  Netz/RTR-Neu
-       Benutzer      admin
-       Passwort      e24c80d8  (maskiert)
+       Username      admin
+       Password      e24c80d8  (masked)
        URL           https://10.0.0.254
-       Notizen
+       Notes
                      Uplink zum ISP
                      VLAN 100
        Tags          kritisch, prod
-       Feld Standort Rack 7 / HE 12
-       Feld API-Key  0f271171  (maskiert)
-       Anhang        rtr.rsc
-       Geaendert am  2025-03-13 11:28
+       Field Location Rack 7 / HE 12
+       Field API-Key 0f271171  (masked)
+       Attachment    rtr.rsc
+       Modified at   2025-03-13 11:28
 ```
 
 Empty fields are omitted. Combine with `--show-secrets` to get the passwords in cleartext,
@@ -188,9 +188,9 @@ and with `--full` to stop truncating long notes.
 
 Every differing entry appears in exactly **one** section. The precedence is:
 
-1. **Papierkorb** — recycle bin status differs (deleted in one copy)
-2. **Verschoben** — the group path is the *only* difference
-3. **Geaendert** — everything else
+1. **Recycle bin** — recycle bin status differs (deleted in one copy)
+2. **Moved** — the group path is the *only* difference
+3. **Changed** — everything else
 
 ---
 
