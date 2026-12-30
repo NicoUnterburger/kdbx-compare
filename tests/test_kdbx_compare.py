@@ -1,8 +1,8 @@
 """
-Tests fuer kdbx_compare.
+Tests for kdbx_compare.
 
-Alle Testdatenbanken werden zur Laufzeit in tmp_path erzeugt - es wird niemals eine
-echte Passwortdatenbank oder ein echtes Passwort angefasst.
+All test databases are created at runtime in tmp_path; no real password database or
+real password is ever used.
 """
 
 import io
@@ -22,12 +22,12 @@ PASSWORD = "testpass"
 
 
 # ---------------------------------------------------------------------------
-# Hilfsfunktionen
+# Helpers
 # ---------------------------------------------------------------------------
 
 
 def make_db(path):
-    """Legt eine Basisdatenbank mit zwei Gruppen und zwei Eintraegen an."""
+    """Create a base database with two groups and two entries."""
     kp = create_database(str(path), password=PASSWORD)
     netz = kp.add_group(kp.root_group, "Netz")
     switch = kp.add_group(netz, "Switch")
@@ -53,7 +53,7 @@ def diff(path_a, path_b, **kwargs):
 
 @pytest.fixture
 def pair(tmp_path):
-    """Zwei zunaechst inhaltsgleiche Datenbanken (A wird als Referenz kopiert)."""
+    """Two initially identical databases (A is copied as the reference)."""
     a = tmp_path / "a.kdbx"
     b = tmp_path / "b.kdbx"
     make_db(a)
@@ -62,7 +62,7 @@ def pair(tmp_path):
 
 
 def render(result, **kwargs):
-    """Rendert einen Diff farblos in einen String."""
+    """Render a diff without color into a string."""
     buffer = io.StringIO()
     kc.print_diff(
         result,
@@ -76,7 +76,7 @@ def render(result, **kwargs):
 
 
 def add_rich_entry(path, group, title):
-    """Legt einen Eintrag mit moeglichst vielen gefuellten Feldern an."""
+    """Create an entry with as many populated fields as possible."""
     kp = open_db(path)
     entry = kp.add_entry(
         kp.find_groups(name=group, first=True),
@@ -103,7 +103,7 @@ def test_identische_datenbanken_haben_keinen_diff(pair):
     result = diff(a, b)
     assert not result.has_differences
     assert result.identical_count == 2
-    assert "identisch" in render(result)
+    assert "identical" in render(result)
 
 
 def test_datei_mit_sich_selbst_verglichen(pair):
@@ -135,7 +135,7 @@ def test_eintrag_nur_in_b(pair):
 
 
 # ---------------------------------------------------------------------------
-# --detail: Volldarstellung der nur einseitig vorhandenen Eintraege
+# --detail: Full listing of entries present on only one side
 # ---------------------------------------------------------------------------
 
 
@@ -145,8 +145,8 @@ def test_detail_none_bleibt_einzeiler(pair):
 
     output = render(diff(a, b))
     assert "Neu-01" in output
-    assert "svcuser" in output  # Einzeiler zeigt den Benutzernamen
-    assert "Rack 7" not in output  # aber keine Detailfelder
+    assert "svcuser" in output  # The one-line summary shows the username.
+    assert "Rack 7" not in output  # But it does not show detail fields.
     assert "anhang.bin" not in output
 
 
@@ -156,7 +156,7 @@ def test_detail_b_zeigt_alle_felder(pair):
 
     output = render(diff(a, b), detail="b")
     for expected in ("svcuser", "https://10.0.0.9", "Notiz A", "Notiz B",
-                     "prod, wichtig", "Rack 7", "anhang.bin", "Geaendert am"):
+                     "prod, wichtig", "Rack 7", "anhang.bin", "Modified at"):
         assert expected in output, expected
 
 
@@ -167,26 +167,26 @@ def test_detail_b_maskiert_secrets(pair):
     output = render(diff(a, b), detail="b")
     assert "svcpass" not in output
     assert "tok3n" not in output
-    assert output.count("(maskiert)") == 2  # Passwort und geschuetztes Custom Field
+    assert output.count("(masked)") == 2  # Password and protected custom field
 
 
 def test_detail_b_mit_show_secrets_zeigt_klartext(pair):
-    """show_secrets wirkt beim Laden - der Record traegt dann den Klartext."""
+    """show_secrets takes effect during loading, so the record contains plaintext."""
     a, b = pair
     add_rich_entry(b, "Netz", "Neu-01")
 
     output = render(diff(a, b, show_secrets=True), detail="b")
     assert "svcpass" in output
     assert "tok3n" in output
-    assert "(maskiert)" not in output
+    assert "(masked)" not in output
 
 
 def test_detail_ohne_klartext_faellt_auf_maskierung_zurueck(pair):
     """
-    Ein ohne --show-secrets geladener Snapshot darf nie leere Geheimfelder zeigen.
+    A snapshot loaded without --show-secrets must never show empty secret fields.
 
-    Frueher konnte die Ausgabe Klartext anfordern, den der Record nicht enthielt -
-    das Ergebnis waren stillschweigend leere Werte.
+    Previously, output could request plaintext that the record did not contain,
+    resulting in silently empty values.
     """
     a, b = pair
     add_rich_entry(b, "Netz", "Neu-01")
@@ -194,8 +194,8 @@ def test_detail_ohne_klartext_faellt_auf_maskierung_zurueck(pair):
     record = next(r for r in diff(a, b).only_in_b if r.title == "Neu-01")
     fields = {name: (value, is_secret) for name, value, is_secret, _ in kc._record_fields(record)}
 
-    assert fields["Passwort"] == (record.password_fp, True)
-    assert fields["Passwort"][0] != ""
+    assert fields["Password"] == (record.password_fp, True)
+    assert fields["Password"][0] != ""
 
 
 def test_detail_a_betrifft_nur_seite_a(pair):
@@ -230,7 +230,7 @@ def test_detail_laesst_leere_felder_weg(pair):
     output = render(diff(a, b), detail="b")
     assert "Karg" in output
     assert "URL" not in output
-    assert "Notizen" not in output
+    assert "Notes" not in output
 
 
 def test_detail_kuerzt_lange_notizen_ohne_full(pair):
@@ -242,8 +242,8 @@ def test_detail_kuerzt_lange_notizen_ohne_full(pair):
     )
     kp.save()
 
-    assert "weitere Zeilen (--full)" in render(diff(a, b), detail="b")
-    assert "weitere Zeilen (--full)" not in render(diff(a, b), detail="b", full=True)
+    assert "more lines (--full)" in render(diff(a, b), detail="b")
+    assert "more lines (--full)" not in render(diff(a, b), detail="b", full=True)
 
 
 def test_cli_detail_schalter(pair, monkeypatch, capsys):
@@ -284,13 +284,13 @@ def test_passwortaenderung_wird_erkannt_und_maskiert(pair):
     result = diff(a, b)
     assert len(result.changed) == 1
     fields = {f.name: f for f in result.changed[0].fields}
-    assert "Passwort" in fields
-    assert fields["Passwort"].is_secret
+    assert "Password" in fields
+    assert fields["Password"].is_secret
 
     output = render(result)
     assert "geheim" not in output
     assert "anders" not in output
-    assert "maskiert" in output
+    assert "masked" in output
 
 
 def test_show_secrets_zeigt_klartext(pair):
@@ -301,7 +301,7 @@ def test_show_secrets_zeigt_klartext(pair):
 
     result = diff(a, b, show_secrets=True)
     fields = {f.name: f for f in result.changed[0].fields}
-    assert not fields["Passwort"].is_secret
+    assert not fields["Password"].is_secret
 
     output = render(result)
     assert "geheim" in output
@@ -309,20 +309,20 @@ def test_show_secrets_zeigt_klartext(pair):
 
 
 def test_passwort_fingerprints_verraten_klartext_nicht(pair):
-    """Der Fingerprint muss vom Klartext abweichen und darf ihn nicht enthalten."""
+    """The fingerprint must differ from and must not contain the plaintext."""
     a, b = pair
     kp = open_db(b)
     kp.find_entries(title="SW-01", first=True).password = "anders"
     kp.save()
 
     fields = {f.name: f for f in diff(a, b).changed[0].fields}
-    assert fields["Passwort"].value_a != "geheim"
-    assert fields["Passwort"].value_b != "anders"
-    assert len(fields["Passwort"].value_a) == 8
+    assert fields["Password"].value_a != "geheim"
+    assert fields["Password"].value_b != "anders"
+    assert len(fields["Password"].value_a) == 8
 
 
 def test_gleiches_passwort_ergibt_gleichen_fingerprint(pair):
-    """Innerhalb eines Laufs muessen identische Passwoerter gleich hashen."""
+    """Identical passwords must hash identically within a run."""
     a, b = pair
     assert snapshot(a).entries.keys() == snapshot(b).entries.keys()
     entries_a = snapshot(a).entries
@@ -339,7 +339,7 @@ def test_notizaenderung_als_zeilendiff(pair):
 
     result = diff(a, b)
     fields = {f.name: f for f in result.changed[0].fields}
-    assert fields["Notizen"].multiline
+    assert fields["Notes"].multiline
 
     output = render(result)
     assert "-Zeile 2" in output
@@ -353,8 +353,8 @@ def test_notizdiff_wird_ohne_full_gekuerzt(pair):
     kp.save()
 
     result = diff(a, b)
-    assert "weitere Zeilen (--full)" in render(result)
-    assert "weitere Zeilen (--full)" not in render(result, full=True)
+    assert "more lines (--full)" in render(result)
+    assert "more lines (--full)" not in render(result, full=True)
 
 
 def test_titel_und_benutzeraenderung(pair):
@@ -366,7 +366,7 @@ def test_titel_und_benutzeraenderung(pair):
     kp.save()
 
     fields = {f.name for f in diff(a, b).changed[0].fields}
-    assert fields == {"Titel", "Benutzer"}
+    assert fields == {"Title", "Username"}
 
 
 def test_custom_field_ungeschuetzt(pair):
@@ -377,26 +377,26 @@ def test_custom_field_ungeschuetzt(pair):
 
     result = diff(a, b)
     fields = {f.name: f for f in result.changed[0].fields}
-    assert "Feld Standort" in fields
-    assert not fields["Feld Standort"].is_secret
+    assert "Field Standort" in fields
+    assert not fields["Field Standort"].is_secret
     assert "Rack 3" in render(result)
 
 
 def test_langer_feldname_klebt_nicht_am_wert(pair):
-    """Feldnamen breiter als die Namensspalte muessen eine eigene Zeile bekommen."""
+    """Field names wider than the label column must get their own line."""
     a, b = pair
     kp = open_db(b)
     kp.find_entries(title="SW-01", first=True).set_custom_property("Seriennummer", "FOC123")
     kp.save()
 
     output = render(diff(a, b))
-    assert "Feld SeriennummerA:" not in output
-    assert "Feld Seriennummer\n" in output
+    assert "Field SeriennummerA:" not in output
+    assert "Field Seriennummer\n" in output
     assert "FOC123" in output
 
 
 def test_notizdiff_ohne_hunk_header(pair):
-    """Die @@-Kopfzeile von unified_diff ist hier nur Rauschen."""
+    """The @@ header from unified_diff is noise here."""
     a, b = pair
     kp = open_db(b)
     kp.find_entries(title="SW-01", first=True).notes = "Zeile 1\nZeile 2 anders"
@@ -415,12 +415,12 @@ def test_custom_field_geschuetzt_wird_maskiert(pair):
 
     result = diff(a, b)
     fields = {f.name: f for f in result.changed[0].fields}
-    assert fields["Feld API-Key"].is_secret
+    assert fields["Field API-Key"].is_secret
     assert "s3cr3t" not in render(result)
 
 
 # ---------------------------------------------------------------------------
-# Anhaenge
+# Attachments
 # ---------------------------------------------------------------------------
 
 
@@ -470,7 +470,7 @@ def test_no_attachments_ueberspringt_anhaenge(pair):
 
 
 def test_snapshot_haelt_keine_binaerdaten(pair):
-    """Anhaenge duerfen nur als Hash im Record landen, nie als Bytes."""
+    """Attachments must be stored in the record as hashes, never as bytes."""
     a, _ = pair
     kp = open_db(a)
     kp.find_entries(title="SW-01", first=True).add_attachment(kp.add_binary(b"geheim"), "x.bin")
@@ -484,7 +484,7 @@ def test_snapshot_haelt_keine_binaerdaten(pair):
 
 
 # ---------------------------------------------------------------------------
-# Verschieben, Neuanlegen, Papierkorb
+# Moving, recreation, and recycle bin
 # ---------------------------------------------------------------------------
 
 
@@ -499,7 +499,7 @@ def test_verschobener_eintrag_landet_in_moved(pair):
     assert result.only_in_a == [] and result.only_in_b == []
     assert len(result.moved) == 1
     assert len(result.changed) == 0
-    assert result.moved[0].fields[0].name == "Gruppe"
+    assert result.moved[0].fields[0].name == "Group"
 
 
 def test_verschoben_plus_feldaenderung_landet_in_changed(pair):
@@ -513,7 +513,7 @@ def test_verschoben_plus_feldaenderung_landet_in_changed(pair):
     result = diff(a, b)
     assert result.moved == []
     assert len(result.changed) == 1
-    assert {f.name for f in result.changed[0].fields} == {"Gruppe", "Passwort"}
+    assert {f.name for f in result.changed[0].fields} == {"Group", "Password"}
 
 
 def test_geloescht_und_neu_angelegt_wird_gepaart(pair):
@@ -525,7 +525,7 @@ def test_geloescht_und_neu_angelegt_wird_gepaart(pair):
     kp.save()
 
     result = diff(a, b)
-    assert result.only_in_a == [], "neu angelegter Eintrag darf nicht als geloescht gelten"
+    assert result.only_in_a == [], "a recreated entry must not be treated as deleted"
     assert result.only_in_b == []
     assert len(result.changed) == 1
     assert result.changed[0].recreated
@@ -543,20 +543,20 @@ def test_papierkorb_unterschied_wird_eigen_ausgewiesen(pair):
     assert result.recyclebin[0].a.title == "FW-01"
     assert result.changed == []
     assert result.moved == []
-    assert "Papierkorb" in render(result)
+    assert "Recycle bin" in render(result)
 
 
 # ---------------------------------------------------------------------------
-# Zeiten
+# Timestamps
 # ---------------------------------------------------------------------------
 
 
 def bump_mtime(path, title, hours=1):
     """
-    Setzt die Aenderungszeit eines Eintrags explizit vor.
+    Explicitly move an entry's modification time forward.
 
-    entry.touch() waere zeitabhaengig: KeePass speichert Zeitstempel sekundengenau,
-    und wenn die Datenbank in derselben Sekunde angelegt wurde, aendert sich nichts.
+    entry.touch() would be time-dependent: KeePass stores timestamps to the second,
+    so nothing changes if the database was created in the same second.
     """
     kp = open_db(path)
     entry = kp.find_entries(title=title, first=True)
@@ -578,7 +578,7 @@ def test_include_times_macht_mtime_zur_aenderung(pair):
 
     result = diff(a, b, include_times=True)
     assert len(result.changed) == 1
-    assert "Geaendert am" in {f.name for f in result.changed[0].fields}
+    assert "Modified at" in {f.name for f in result.changed[0].fields}
 
 
 def test_newer_side_zeigt_juengere_seite(pair):
@@ -593,7 +593,7 @@ def test_newer_side_zeigt_juengere_seite(pair):
 
 
 # ---------------------------------------------------------------------------
-# Gruppen
+# Groups
 # ---------------------------------------------------------------------------
 
 
@@ -620,18 +620,18 @@ def test_umbenannte_gruppe_wird_als_aenderung_gemeldet(pair):
 
 
 # ---------------------------------------------------------------------------
-# Fehlerbehandlung und CLI
+# Error handling and CLI
 # ---------------------------------------------------------------------------
 
 
 def test_falsches_passwort_meldet_klaren_fehler(pair):
     a, _ = pair
-    with pytest.raises(kc.CompareError, match="Falsches Master-Passwort"):
+    with pytest.raises(kc.CompareError, match="Incorrect master password"):
         kc.load_snapshot(str(a), "wrong", None, False)
 
 
 def test_fehlende_datei(tmp_path):
-    with pytest.raises(kc.CompareError, match="nicht gefunden"):
+    with pytest.raises(kc.CompareError, match="not found"):
         kc.load_snapshot(str(tmp_path / "weg.kdbx"), PASSWORD, None, False)
 
 
@@ -646,7 +646,7 @@ def test_cli_exit_code_bei_gleichheit(pair, monkeypatch, capsys):
     a, b = pair
     monkeypatch.setenv("KDBX_PW", PASSWORD)
     assert kc.main([str(a), str(b), "--password-env", "KDBX_PW", "--color", "never"]) == kc.EXIT_IDENTICAL
-    assert "Keine Unterschiede" in capsys.readouterr().out
+    assert "No differences" in capsys.readouterr().out
 
 
 def test_cli_exit_code_bei_unterschied(pair, monkeypatch):
@@ -671,7 +671,7 @@ def test_cli_fehlende_umgebungsvariable(pair, monkeypatch):
 
 
 def test_cli_setzt_lauf_nach_defekter_datei_fort(pair, tmp_path, monkeypatch, capsys):
-    """Ein unlesbares Artefakt darf die restlichen Vergleiche nicht verhindern."""
+    """An unreadable file must not prevent the remaining comparisons."""
     a, b = pair
     broken = tmp_path / "broken.kdbx"
     broken.write_bytes(b"muell" * 100)
@@ -686,8 +686,8 @@ def test_cli_setzt_lauf_nach_defekter_datei_fort(pair, tmp_path, monkeypatch, ca
     )
     captured = capsys.readouterr()
 
-    assert code == kc.EXIT_ERROR  # wegen der defekten Datei
-    assert "Geaendert" in captured.out  # b wurde trotzdem verglichen
+    assert code == kc.EXIT_ERROR  # Because one file is corrupt.
+    assert "Changed" in captured.out  # b was still compared
     assert "broken.kdbx" in captured.err
 
 
@@ -705,7 +705,7 @@ def test_cli_mehrere_dateien_gegen_referenz(pair, tmp_path, monkeypatch, capsys)
     output = capsys.readouterr().out
 
     assert code == kc.EXIT_DIFFERENCES
-    assert output.count("KDBX-Vergleich") == 2
+    assert output.count("KDBX comparison") == 2
     assert "RTR-01" in output
 
 
@@ -716,8 +716,8 @@ def test_quiet_gibt_nur_zusammenfassung(pair):
     kp.save()
 
     output = render(diff(a, b), quiet=True)
-    assert "Zusammenfassung" in output
-    assert "Geaendert (" not in output
+    assert "Summary" in output
+    assert "Changed (" not in output
 
 
 def test_passwortdatei_wird_gelesen(pair, tmp_path):
